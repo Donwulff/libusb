@@ -1343,7 +1343,9 @@ static void cache_config_descriptors_via_winusb(struct libusb_device *dev,
 			continue;
 		}
 
-		if (transferred < sizeof(USB_CONFIGURATION_DESCRIPTOR)
+		if (transferred != sizeof(USB_CONFIGURATION_DESCRIPTOR)
+				|| cd_short.bDescriptorType != LIBUSB_DT_CONFIG
+				|| cd_short.bLength != sizeof(USB_CONFIGURATION_DESCRIPTOR)
 				|| cd_short.wTotalLength < sizeof(USB_CONFIGURATION_DESCRIPTOR)) {
 			usbi_warn(ctx, "unexpected config descriptor %u size (short) for '%s'",
 				i, priv->dev_id);
@@ -1374,7 +1376,9 @@ static void cache_config_descriptors_via_winusb(struct libusb_device *dev,
 			continue;
 		}
 
-		if (transferred < cd_short.wTotalLength || cd_data->bDescriptorType != LIBUSB_DT_CONFIG) {
+		if (transferred != setup.Length || cd_data->wTotalLength != setup.Length
+				|| cd_data->bDescriptorType != cd_short.bDescriptorType
+				|| cd_data->bLength != cd_short.bLength) {
 			usbi_warn(ctx, "unexpected config descriptor %u data for '%s'", i, priv->dev_id);
 			free((UCHAR *)cd_data - USB_DESCRIPTOR_REQUEST_SIZE);
 			continue;
@@ -2751,7 +2755,9 @@ static int winusb_get_device_list(struct libusb_context *ctx, struct discovered_
 					continue;
 
 				sa = priv->usb_interface[j].sub_api;
-				if (WinUSBX[sa].hDll == NULL)
+				if (sa == SUB_API_NOTSET)
+					sa = priv->sub_api;
+				if (sa < 0 || sa >= SUB_API_MAX || WinUSBX[sa].hDll == NULL)
 					continue;
 
 				desc_handle = CreateFileA(priv->usb_interface[j].path,
